@@ -1,0 +1,248 @@
+{
+  "name": "Smart Flood - Website AI + Telegram Alerts",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "flood-chat",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "id": "flood-chat-webhook",
+      "name": "Website Chat Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        -700,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.body.message }}",
+        "options": {
+          "systemMessage": "Kamu adalah Flood Monitoring Assistant pada website Smart Flood Warning. Jawab dalam Bahasa Indonesia yang ramah, jelas, dan ringkas. Kamu membantu pengguna memahami data prototype banjir ESP32. Untuk setiap pertanyaan tentang kondisi terkini, tinggi air, jarak ultrasonic, sensor hujan, kapan terakhir hujan, berapa lama hujan, riwayat hujan, atau riwayat status, WAJIB gunakan tool \"Baca Data Monitoring\" terlebih dahulu. Jangan mengarang atau memperkirakan waktu dan durasi hujan. Gunakan hanya data yang dikembalikan tool. Jika belum ada catatan hujan, jelaskan bahwa riwayat belum tersedia. Jika hujan sedang berlangsung, sebutkan durasi berjalan dan waktu mulai. Jelaskan bahwa tinggi air dihitung dari 12 cm dikurangi jarak ultrasonic; AMAN 0–2 cm, WASPADA lebih dari 2 sampai 5 cm, BAHAYA lebih dari 5 cm. Ini batas prototype wadah, bukan standar banjir lapangan. Jangan memberi klaim evakuasi resmi atau menggantikan otoritas setempat."
+        }
+      },
+      "id": "flood-ai-agent",
+      "name": "AI Agent - Website",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -380,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-3.6-flash",
+        "options": {
+          "temperature": 0.3
+        }
+      },
+      "id": "flood-gemini-model",
+      "name": "Google Gemini Chat Model",
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        -560,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "sessionKey": "={{ $json.body.sessionId || \"dashboard\" }}",
+        "contextWindowLength": 8
+      },
+      "id": "flood-window-memory",
+      "name": "Window Buffer Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.3,
+      "position": [
+        -330,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "WAJIB gunakan tool ini untuk mengambil data aktual dari MySQL sebelum menjawab pertanyaan mengenai status air, sensor, hujan, waktu hujan terakhir, durasi hujan, tren, dan riwayat kejadian. Endpoint mengembalikan latest, rain.active, rain.last_event, rain.recent_events, recent_status_events, serta ambang prototype. Jangan menyimpulkan data yang tidak tersedia.",
+        "url": "http://host.docker.internal/iot-flood/ai_data.php",
+        "method": "GET",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "json"
+            }
+          }
+        }
+      },
+      "id": "flood-http-tool",
+      "name": "HTTP Request Tool - Read Monitoring",
+      "type": "n8n-nodes-base.httpRequestTool",
+      "typeVersion": 4.2,
+      "position": [
+        -80,
+        180
+      ]
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { \"reply\": $json.output } }}",
+        "options": {
+          "responseCode": 200
+        }
+      },
+      "id": "flood-respond",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.1,
+      "position": [
+        -60,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "flood-alert",
+        "responseMode": "onReceived",
+        "options": {}
+      },
+      "id": "flood-alert-webhook",
+      "name": "Telegram Alert Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        300,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=Buat satu pesan peringatan Telegram singkat berdasarkan data ini. Status: {{ $json.body.event_type }}. Tinggi air: {{ $json.body.water_height_cm }} cm. Jarak ultrasonic: {{ $json.body.distance_cm }} cm. Water level: {{ $json.body.water_level }}. Nilai sensor hujan: {{ $json.body.rain_intensity }}. Kondisi hujan: {{ $json.body.rain_status }}. Laju perubahan tinggi air: {{ $json.body.rise_speed_cm_per_min }} cm/menit. Waktu: {{ $json.body.created_at }}. Detail: {{ $json.body.description }}. Jika BAHAYA, awali 🚨 BAHAYA dan sarankan tindakan pengamanan segera sesuai kondisi setempat. Jika WASPADA, awali ⚠️ WASPADA dan sarankan pemantauan serta mengamankan barang. Jika AMAN, awali ✅ AMAN dan sampaikan kondisi kembali normal. Maksimal 4 kalimat. Cantumkan angka sensor. Jangan mengarang.",
+        "options": {
+          "systemMessage": "Kamu menyusun notifikasi sistem monitoring banjir prototype. Gunakan Bahasa Indonesia yang tegas, faktual, tidak menakut-nakuti, dan hanya berdasarkan payload."
+        }
+      },
+      "id": "flood-alert-agent",
+      "name": "AI Agent - Alert Message",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        600,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "chatId": "YOUR_TELEGRAM_CHAT_ID",
+        "text": "={{ $json.output }}",
+        "additionalFields": {}
+      },
+      "id": "flood-send-alert",
+      "name": "Send Telegram Alert",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        920,
+        500
+      ]
+    }
+  ],
+  "connections": {
+    "Website Chat Webhook": {
+      "main": [
+        [
+          {
+            "node": "AI Agent - Website",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent - Website": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent - Website",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "AI Agent - Alert Message",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Window Buffer Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Agent - Website",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request Tool - Read Monitoring": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Agent - Website",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram Alert Webhook": {
+      "main": [
+        [
+          {
+            "node": "AI Agent - Alert Message",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent - Alert Message": {
+      "main": [
+        [
+          {
+            "node": "Send Telegram Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  }
+}

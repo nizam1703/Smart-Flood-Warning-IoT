@@ -1,0 +1,26 @@
+# Local credentials and environment
+.env
+.env.*
+!.env.example
+config.local.php
+secrets/
+credentials/
+
+# Logs and runtime data
+*.log
+logs/
+tmp/
+temp/
+
+# Database exports and local backups
+*.sql
+*.sqlite
+*.db
+*.dump
+*.bak
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
