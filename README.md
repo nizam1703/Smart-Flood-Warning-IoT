@@ -2,8 +2,6 @@
 
 Prototype sistem pemantauan ketinggian air dan kondisi hujan menggunakan ESP32, sensor, dashboard web, serta integrasi AI melalui n8n dan notifikasi Telegram.
 
-> **Status repository:** kode sumber sudah dibersihkan dari kredensial Wi-Fi dan data log lokal. Namun, sistem belum boleh dianggap siap produksi atau diekspos ke internet sebelum konfigurasi, kalibrasi, dan pengamanan endpoint diselesaikan.
-
 ## Fitur
 
 - Pembacaan jarak permukaan air menggunakan sensor ultrasonik.
